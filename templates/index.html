@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pólizas de Cobranza · CONTPAQi</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500;600&display=swap');
+
+    :root {
+      --bg:        #0d1117;
+      --bg2:       #161b22;
+      --bg3:       #21262d;
+      --border:    #30363d;
+      --accent:    #2ea043;
+      --accent2:   #3fb950;
+      --warn:      #d29922;
+      --danger:    #da3633;
+      --text:      #e6edf3;
+      --muted:     #8b949e;
+      --mono:      'JetBrains Mono', monospace;
+      --sans:      'Inter', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 80px;
+    }
+
+    /* ── Header ── */
+    .header {
+      width: 100%;
+      max-width: 640px;
+      margin-bottom: 40px;
+    }
+    .brand {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .brand span { color: var(--accent2); }
+    h1 {
+      font-family: var(--sans);
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+    h1 em { color: var(--accent2); font-style: normal; }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    /* ── Card ── */
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .section-num { color: var(--accent); }
+
+    /* ── Drop zone ── */
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 8px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      margin-bottom: 4px;
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: rgba(46,160,67,0.05);
+    }
+    .dropzone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon { font-size: 32px; margin-bottom: 8px; }
+    .drop-main {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .drop-hint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .file-selected {
+      display: none;
+      margin-top: 10px;
+      background: rgba(46,160,67,0.12);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent2);
+      text-align: left;
+    }
+    .file-selected.visible { display: block; }
+
+    /* ── Opcional banco ── */
+    .optional-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10px;
+      background: rgba(210,153,34,0.15);
+      color: var(--warn);
+      border: 1px solid rgba(210,153,34,0.3);
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    /* ── Folio input ── */
+    .folio-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .folio-row label {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .folio-row input[type=number] {
+      width: 100px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 15px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .folio-row input[type=number]:focus { border-color: var(--accent); }
+    .folio-hint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── Checkbox solo validados ── */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .check-row input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
+    .check-row label { font-size: 13px; color: var(--muted); cursor: pointer; }
+
+    /* ── Botones ── */
+    .btn-row { display: flex; gap: 10px; margin-top: 20px; }
+
+    .btn-preview {
+      flex: 1;
+      padding: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--sans);
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .btn-preview:hover { border-color: var(--accent); background: rgba(46,160,67,0.08); }
+
+    .btn-procesar {
+      flex: 2;
+      padding: 14px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-family: var(--mono);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn-procesar:hover { background: var(--accent2); }
+    .btn-procesar:active { transform: scale(0.98); }
+    .btn-procesar:disabled { background: var(--bg3); color: var(--muted); cursor: not-allowed; }
+
+    /* ── Estado / spinner ── */
+    .estado {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .estado.visible { display: flex; }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Preview panel ── */
+    .preview-panel {
+      display: none;
+      width: 100%;
+      max-width: 640px;
+    }
+    .preview-panel.visible { display: block; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-num {
+      font-family: var(--mono);
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+    .stat-num.warn { color: var(--warn); }
+    .stat-num.danger { color: var(--danger); }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Tabla preview ── */
+    .tabla-wrap {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .tabla-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg3);
+    }
+    td {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(48,54,61,0.5);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .badge {
+      display: inline-block;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(46,160,67,0.2); color: var(--accent2); }
+    .badge-warn { background: rgba(210,153,34,0.2); color: var(--warn); }
+    .badge-danger { background: rgba(218,54,51,0.15); color: var(--danger); }
+    .badge-muted { background: var(--bg3); color: var(--muted); }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 48px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-align: center;
+    }
+
+    /* ── Error toast ── */
+    .toast {
+      display: none;
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--danger);
+      color: #fff;
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 13px;
+      max-width: 380px;
+      z-index: 9999;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .toast.visible { display: block; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="brand">GBC Business Consulting · <span>CONTPAQi</span></div>
+    <h1>Pólizas de <em>Cobranza</em></h1>
+    <p class="subtitle">Genera el layout CONTPAQi desde complementos de pago CFDI 4.0 · Solo tipo P</p>
+  </div>
+
+  <div class="card">
+
+    <!-- 01 · ZIP -->
+    <div class="section-label"><span class="section-num">01</span> · ARCHIVO ZIP DE XMLS</div>
+    <div class="dropzone" id="dz-zip">
+      <input type="file" id="input-zip" accept=".zip" />
+      <div class="drop-icon">📦</div>
+      <div class="drop-main">Arrastra el ZIP aquí</div>
+      <div class="drop-hint">o haz clic para seleccionar · Máx 500 MB</div>
+    </div>
+    <div class="file-selected" id="zip-name"></div>
+
+    <!-- 02 · Banco (opcional) -->
+    <div class="section-label" style="margin-top:20px;">
+      <span class="section-num">02</span> · ESTADO DE CUENTA BANORTE (XLSX)
+      <span class="optional-badge">OPCIONAL</span>
+    </div>
+    <div class="dropzone" id="dz-banco">
+      <input type="file" id="input-banco" accept=".xlsx,.xls" />
+      <div class="drop-icon">🏦</div>
+      <div class="drop-main">Arrastra el estado de cuenta aquí</div>
+      <div class="drop-hint">Para validar montos de depósito · .xlsx</div>
+    </div>
+    <div class="file-selected" id="banco-name"></div>
+
+    <!-- Folio inicial -->
+    <div class="folio-row">
+      <label for="folio-ini">Número de póliza inicial</label>
+      <input type="number" id="folio-ini" value="11000" min="1" />
+      <span class="folio-hint">Consecutivo desde donde inicia este lote</span>
+    </div>
+
+    <!-- Solo validados -->
+    <div class="check-row" id="check-solo-wrap" style="display:none;">
+      <input type="checkbox" id="solo-validados" />
+      <label for="solo-validados">Generar solo complementos validados contra banco</label>
+    </div>
+
+    <!-- Botones -->
+    <div class="btn-row">
+      <button class="btn-preview" id="btn-preview" onclick="ejecutarPreview()">Vista previa</button>
+      <button class="btn-procesar" id="btn-procesar" onclick="ejecutarProcesar()">Procesar XMLs →</button>
+    </div>
+
+    <div class="estado" id="estado">
+      <div class="spinner"></div>
+      <span id="estado-txt">Procesando...</span>
+    </div>
+
+  </div>
+
+  <!-- Preview panel -->
+  <div class="preview-panel" id="preview-panel">
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">COMPLEMENTOS ENCONTRADOS</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th>Fecha pago</th>
+            <th>Monto</th>
+            <th>Docs</th>
+            <th>Banco</th>
+          </tr>
+        </thead>
+        <tbody id="preview-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>CFDI 4.0 · RFC Emisor: YIN080808FT6 · GBC © 2026</footer>
+  <div class="toast" id="toast"></div>
+
+<script>
+  // ── Drag & drop ────────────────────────────────────────────────────
+  function setupDropzone(dzId, inputId, nameId) {
+    const dz    = document.getElementById(dzId);
+    const input = document.getElementById(inputId);
+    const nameEl = document.getElementById(nameId);
+
+    input.addEventListener('change', () => showFile(input, nameEl));
+
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) {
+        // Asignar archivo al input real
+        const dt = new DataTransfer();
+        dt.items.add(e.dataTransfer.files[0]);
+        input.files = dt.files;
+        showFile(input, nameEl);
+      }
+    });
+  }
+
+  function showFile(input, nameEl) {
+    if (input.files.length) {
+      const f = input.files[0];
+      const size = (f.size / 1024 / 1024).toFixed(1);
+      nameEl.textContent = `✓ ${f.name}  (${size} MB)`;
+      nameEl.classList.add('visible');
+      // Mostrar checkbox si hay banco
+      if (document.getElementById('banco-name').classList.contains('visible')) {
+        document.getElementById('check-solo-wrap').style.display = 'flex';
+      }
+    }
+  }
+
+  setupDropzone('dz-zip',   'input-zip',   'zip-name');
+  setupDropzone('dz-banco', 'input-banco', 'banco-name');
+
+  // ── Helpers UI ──────────────────────────────────────────────────────
+  function setEstado(msg) {
+    const el = document.getElementById('estado');
+    document.getElementById('estado-txt').textContent = msg;
+    el.classList.add('visible');
+  }
+  function clearEstado() {
+    document.getElementById('estado').classList.remove('visible');
+  }
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('visible');
+    setTimeout(() => t.classList.remove('visible'), 5000);
+  }
+
+  function buildForm(incluirBanco = true) {
+    const fd = new FormData();
+    const zip = document.getElementById('input-zip').files[0];
+    if (!zip) { showToast('Selecciona el archivo ZIP primero.'); return null; }
+    fd.append('zip_xmls', zip);
+
+    const banco = document.getElementById('input-banco').files[0];
+    if (banco && incluirBanco) fd.append('banco_xlsx', banco);
+
+    fd.append('folio_inicial', document.getElementById('folio-ini').value);
+    fd.append('solo_validados', document.getElementById('solo-validados').checked ? 'true' : 'false');
+    return fd;
+  }
+
+  // ── Vista previa ────────────────────────────────────────────────────
+  async function ejecutarPreview() {
+    const fd = buildForm(true);
+    if (!fd) return;
+
+    document.getElementById('btn-preview').disabled = true;
+    document.getElementById('btn-procesar').disabled = true;
+    setEstado('Analizando XMLs… un momento');
+
+    try {
+      const res = await fetch('/preview', { method: 'POST', body: fd });
+      const data = await res.json();
+
+      if (data.error) { showToast(data.error); return; }
+
+      renderPreview(data);
+    } catch (e) {
+      showToast('Error de conexión: ' + e.message);
+    } finally {
+      clearEstado();
+      document.getElementById('btn-preview').disabled = false;
+      document.getElementById('btn-procesar').disabled = false;
+    }
+  }
+
+  function renderPreview(data) {
+    const { stats, complementos } = data;
+    const hasBanco = stats.con_banco + stats.sin_banco > 0;
+
+    // Stats
+    const grid = document.getElementById('stats-grid');
+    grid.innerHTML = `
+      <div class="stat-box">
+        <div class="stat-num">${stats.total}</div>
+        <div class="stat-label">Complementos tipo P</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num ${stats.sin_banco > 0 && hasBanco ? 'warn' : ''}">${hasBanco ? stats.con_banco : '—'}</div>
+        <div class="stat-label">Validados vs banco</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num ${stats.fuera_catalogo > 0 ? 'warn' : ''}">${stats.fuera_catalogo}</div>
+        <div class="stat-label">Fuera de catálogo</div>
+      </div>
+    `;
+
+    // Tabla
+    const tbody = document.getElementById('preview-tbody');
+    tbody.innerHTML = '';
+    complementos.forEach(c => {
+      const bancoBadge = c.banco_ok === true
+        ? `<span class="badge badge-ok">✓ OK</span>`
+        : c.banco_ok === false
+          ? `<span class="badge badge-danger">✗ No match</span>`
+          : `<span class="badge badge-muted">Sin validar</span>`;
+
+      const catBadge = c.en_catalogo
+        ? '' : `<span class="badge badge-warn" title="Sin cuenta CXC asignada">⚠</span>`;
+
+      const monto = new Intl.NumberFormat('es-MX', { style:'currency', currency:'MXN' }).format(c.monto);
+
+      tbody.innerHTML += `
+        <tr>
+          <td>${c.cliente.substring(0,30)} ${catBadge}</td>
+          <td>${c.fecha}</td>
+          <td style="text-align:right">${monto}</td>
+          <td style="text-align:center">${c.n_docs}</td>
+          <td>${bancoBadge}</td>
+        </tr>
+      `;
+    });
+
+    document.getElementById('preview-panel').classList.add('visible');
+  }
+
+  // ── Procesar y descargar ────────────────────────────────────────────
+  async function ejecutarProcesar() {
+    const fd = buildForm(true);
+    if (!fd) return;
+
+    document.getElementById('btn-procesar').disabled = true;
+    document.getElementById('btn-preview').disabled = true;
+    setEstado('Procesando XMLs y generando layout… esto puede tardar 20-30 segundos');
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 120000); // 2 min timeout
+      let res;
+      try {
+        res = await fetch('/procesar', { method: 'POST', body: fd, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (!res.ok) {
+        const err = await res.json();
+        showToast(err.error + (err.detalle ? '\n' + err.detalle.substring(0,200) : ''));
+        return;
+      }
+
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = 'Polizas_Cobranza_Yinshan.xlsx';
+      a.click();
+      URL.revokeObjectURL(url);
+
+    } catch (e) {
+      showToast('Error: ' + e.message);
+    } finally {
+      clearEstado();
+      document.getElementById('btn-procesar').disabled = false;
+      document.getElementById('btn-preview').disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
