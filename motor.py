@@ -261,113 +261,61 @@ def validar_vs_banco(complementos, movimientos_banco):
     if not pendientes:
         return complementos
 
-    # ── PASADA 3: agrupado por fecha+RFC (Edenred) ───────────────────
-    # Reconstruir índice de depósitos NO consumidos (los que siguen en idx_monto)
-    disponibles = []
-    for movs in idx_monto.values():
-        disponibles.extend(movs)
+    # ── PASADA 3: agrupado por RFC (varios complementos = 1 depósito) ──
+    # Busca subconjuntos de complementos del MISMO cliente que sumen a un
+    # depósito no consumido en las pasadas 1-2 (caso Edenred / ALD agrupados).
+    #
+    # IMPORTANTE: la búsqueda combinatoria está ACOTADA por un presupuesto para
+    # evitar la explosión combinatoria — p.ej. un cliente con 182 facturas
+    # pendientes generaría C(182,7) ≈ 1.16 billones de combinaciones y colgaría
+    # el worker (timeout en Render). Para grupos grandes solo se prueban
+    # subconjuntos pequeños; los que no se logren agrupar quedan como
+    # "no validados" (banco_ok=False) pero igualmente entran en el layout.
+    from math import comb
 
-    # Agrupar pendientes por RFC (para buscar combinaciones multi-fecha del mismo cliente)
+    PRESUPUESTO_COMBOS = 2_000_000   # tope de combinaciones a evaluar por grupo
+
+    # Depósitos que siguen disponibles tras las pasadas 1-2
+    disponibles = [m for movs in idx_monto.values() for m in movs if not m['_usado']]
+
+    # Agrupar pendientes por RFC (mismo cliente, sin importar fecha)
     grupos_rfc = defaultdict(list)
     for comp in pendientes:
         grupos_rfc[comp['rfc_receptor']].append(comp)
 
-    # Agrupar depósitos disponibles por fecha
-    dep_por_fecha = defaultdict(list)
-    for mov in disponibles:
-        if mov['fecha']:
-            dep_por_fecha[mov['fecha'].strftime('%Y-%m-%d')].append(mov)
+    for rfc, grupo in grupos_rfc.items():
+        montos = [round(c['monto_total'], 2) for c in grupo]
+        n = len(grupo)
 
-    resueltos = set()   # ids de complementos ya resueltos en pasada 3
+        # Tamaño máx de subconjunto tal que C(n, k) no exceda el presupuesto
+        max_k = 1
+        while max_k < n and comb(n, max_k + 1) <= PRESUPUESTO_COMBOS:
+            max_k += 1
 
-    for rfc, grupo_rfc in grupos_rfc.items():
-        # Para cada depósito disponible, intentar encontrar subconjunto de
-        # complementos del mismo RFC (sin importar fecha) que sumen ese monto
-        montos_grupo_rfc = [round(c['monto_total'], 2) for c in grupo_rfc]
+        usados_idx = set()   # índices del grupo ya emparejados
 
-        for fecha_dep, deps_dia in list(dep_por_fecha.items()):
-            for dep in list(deps_dia):
-                if dep in [None]: continue
-                dep_monto = round(dep['importe'], 2)
-
-                # Buscar subconjunto que sume al depósito (tamaño 1..n)
-                for r_size in range(1, min(len(grupo_rfc) + 1, 8)):
-                    for subset in combinations(range(len(grupo_rfc)), r_size):
-                        comp_ids = [i for i in subset if id(grupo_rfc[i]) not in resueltos]
-                        if len(comp_ids) != len(subset):
-                            continue
-                        subset_sum = round(sum(montos_grupo_rfc[i] for i in subset), 2)
-                        if abs(subset_sum - dep_monto) <= TOLERANCIA:
-                            for i in subset:
-                                comp = grupo_rfc[i]
-                                _marcar(comp, dep, 'agrupado')
-                                resueltos.add(id(comp))
-                            if dep in deps_dia:
-                                deps_dia.remove(dep)
-                            break
-                    else:
-                        continue
-                    break
-
-        # Reasignar grupos para el loop original (compatibilidad)
-        grupos = {}
-        for comp in pendientes:
-            fecha_key = comp['fecha_pago'].strftime('%Y-%m-%d') if comp['fecha_pago'] else 'sin-fecha'
-            k = (fecha_key, comp['rfc_receptor'])
-            if k not in grupos: grupos[k] = []
-            grupos[k].append(comp)
-
-    for (fecha_key, rfc), grupo in {}.items():  # loop vacío — ya procesado arriba
-        deps_dia = dep_por_fecha.get(fecha_key, [])
-        if not deps_dia:
-            continue
-
-        montos_grupo = [round(c['monto_total'], 2) for c in grupo]
-        suma_total   = round(sum(montos_grupo), 2)
-
-        # Intentar con cada subconjunto de complementos (tamaño 2..n)
-        # contra cada depósito disponible ese día
-        resuelto_grupo = False
-        for dep in deps_dia:
-            dep_monto = round(dep['importe'], 2)
-
-            # ¿La suma total del grupo == depósito?
-            if abs(suma_total - dep_monto) <= TOLERANCIA:
-                for comp in grupo:
-                    if id(comp) not in resueltos:
-                        _marcar(comp, dep, 'agrupado')
-                        resueltos.add(id(comp))
-                resuelto_grupo = True
-                dep_por_fecha[fecha_key].remove(dep)
-                # consumir del índice global también
-                for k in list(idx_monto.keys()):
-                    for m in idx_monto[k]:
-                        if m is dep:
-                            idx_monto[k].remove(dep)
-                            break
+        for dep in disponibles:
+            if dep['_usado']:
+                continue
+            objetivo = round(dep['importe'], 2)
+            libres = [i for i in range(n) if i not in usados_idx]
+            if not libres:
                 break
 
-            # ¿Algún subconjunto suma == depósito?
-            if not resuelto_grupo and len(grupo) > 1:
-                for r in range(2, len(grupo)):
-                    for subset in combinations(range(len(grupo)), r):
-                        subset_sum = round(sum(montos_grupo[i] for i in subset), 2)
-                        if abs(subset_sum - dep_monto) <= TOLERANCIA:
-                            # Validar que TODOS los complementos del subset
-                            # tienen el MISMO RFC (no mezclar clientes)
-                            rfcs_subset = set(grupo[i]['rfc_receptor'] for i in subset)
-                            if len(rfcs_subset) > 1:
-                                continue  # multi-RFC → inválido
-                            for i in subset:
-                                comp = grupo[i]
-                                if id(comp) not in resueltos:
-                                    _marcar(comp, dep, 'agrupado')
-                                    resueltos.add(id(comp))
-                            dep_por_fecha[fecha_key].remove(dep)
-                            resuelto_grupo = True
-                            break
-                    if resuelto_grupo:
+            encontrado = None
+            for k in range(1, min(max_k, len(libres)) + 1):
+                for subset in combinations(libres, k):
+                    if abs(round(sum(montos[i] for i in subset), 2) - objetivo) <= TOLERANCIA:
+                        encontrado = subset
                         break
+                if encontrado:
+                    break
+
+            if encontrado:
+                for i in encontrado:
+                    _marcar(grupo[i], dep, 'agrupado')
+                    usados_idx.add(i)
+                dep['_usado'] = True
 
     return complementos
 
